@@ -1,6 +1,6 @@
 # cross-agent-memory-kit
 
-[简体中文](README.md) · [Installation](INSTALL.md) · [Compatibility](docs/verification.md) · [MIT](LICENSE)
+[简体中文](README.md) · [Installation](INSTALL.md) · [Compatibility](docs/verification.md) · [Pinned installation guide](https://github.com/jiutinglifeng/cross-agent-memory-kit/blob/212a451a002054a584ed3dadf4abccd5b3197694/INSTALL.md) · [MIT](LICENSE)
 
 **cross-agent-memory-kit is a local memory system shared across AI coding agents and sessions.** When you start a new chat or switch assistants, you can keep your working preferences, look up why a project decision was made and pick up unfinished work.
 

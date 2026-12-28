@@ -1,6 +1,6 @@
 # cross-agent-memory-kit
 
-[English](README_EN.md) · [安装指南](INSTALL.md) · [兼容性](docs/verification.md) · [MIT](LICENSE)
+[English](README_EN.md) · [安装指南](INSTALL.md) · [兼容性](docs/verification.md) · [固定版本安装指南](https://github.com/jiutinglifeng/cross-agent-memory-kit/blob/212a451a002054a584ed3dadf4abccd5b3197694/INSTALL.md) · [MIT](LICENSE)
 
 **cross-agent-memory-kit 是一套跨 Agent、跨会话的本地记忆系统。** 它让多个 AI 编程助手共用一份记忆。新开对话或换用另一个助手时，你可以沿用之前的工作偏好，查到项目决定背后的理由，接着做上次没完成的工作。
 
