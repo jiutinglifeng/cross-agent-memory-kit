@@ -1,6 +1,6 @@
 # cross-agent-memory-kit
 
-[English](README_EN.md) · [安装指南](INSTALL.md) · [兼容性](docs/verification.md) · [固定版本安装指南](https://github.com/jiutinglifeng/cross-agent-memory-kit/blob/212a451a002054a584ed3dadf4abccd5b3197694/INSTALL.md) · [MIT](LICENSE)
+[English](README_EN.md) · [安装指南](INSTALL.md) · [兼容性](docs/verification.md) · [首次引导](onboarding/README.md) · [MIT](LICENSE)
 
 **cross-agent-memory-kit 是一套跨 Agent、跨会话的本地记忆系统。** 它让多个 AI 编程助手共用一份记忆。新开对话或换用另一个助手时，你可以沿用之前的工作偏好，查到项目决定背后的理由，接着做上次没完成的工作。
 
@@ -15,7 +15,7 @@
 请按仓库里的 INSTALL.md 操作，保留我已有的规则和记忆，装好后带我验证。
 ```
 
-首次安装时，Agent 会备份需要改动的配置，创建空白记忆库。你可以从空库开始，也可以[导入已有记忆](import/README.md)，或从自己的历史对话中[提炼用户画像](import/profile.md)。导入前由你审核，跳过这一步就不会读取历史对话。
+首次安装时，Agent 会备份需要改动的配置，创建空白记忆库。你可以从空库开始，也可以[导入已有记忆](import/README.md)，或从自己的历史对话中[提炼用户画像](import/profile.md)。不想读历史记录，也可以用简短问答建立画像。由你审核后才写入。第一次跳过，以后说“补做首次引导”就能继续。
 
 装好后新开会话，[检查规则和读写权限](docs/verification.md)。只用一个 Agent，也可以跨会话保留记忆。
 
@@ -55,6 +55,6 @@ Claude Code     Codex     DeepSeek Harness     Antigravity
 
 ---
 
-同机共享无需同步。跨设备同步可选 Git，批量抽取 Claude Code 历史对话需要 Python 3.9 或更高版本。读写记忆会消耗会话额度，云端模型可能收到所读内容。文件权限和指令执行情况会影响实际效果。
+同机共享无需同步。跨设备同步可选 Git，批量抽取 Claude Code 历史对话需要 Python 3.9 或更高版本。读写记忆会消耗会话额度，云端模型可能收到所读内容。四款工具均有接入说明，实际效果请按客户端版本验证。
 
 [详细原理](docs/architecture.md) · [维护与卸载](docs/maintenance.md)

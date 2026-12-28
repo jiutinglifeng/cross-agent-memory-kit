@@ -7,10 +7,11 @@ import json
 import os
 from pathlib import Path
 import re
+import stat
 import sys
 
 SKIP_PREFIX = re.compile(
-    r"^\s*(?:/|<|Caveat:|\[Request interrupted|This session is being continued)",
+    r"^\s*(?:/[\w:-]+(?:\s|$)|<(?:command-|local-command|bash-|task-notification|side-sessions-event|ci-monitor-event)|Caveat:|\[Request interrupted|This session is being continued)",
     re.I,
 )
 INJECTED = re.compile(
@@ -23,9 +24,13 @@ UNSAFE = re.compile(
     r"local-command|command-|bash-|tool_result)|-----BEGIN [^-\n]*PRIVATE KEY"
     r"|-----END [^-\n]*PRIVATE KEY", re.I,
 )
+# Drop the entire message before joining batches, even for a label without a value.
+SENSITIVE = re.compile(
+    r"password|passwd|passphrase|secret|token|api[ _-]?key|authorization|cookie|"
+    r"private[ _-]?key|bearer\s+|密码|口令|密钥|令牌|验证码|私钥|"
+    r"(?:sk-|gh[pousr]_|github_pat_|AKIA|xox[baprs]-)[\w-]{8,}", re.I,
+)
 MASKS = [
-    r"""(?:password|passwd|secret|token|api[_ -]?key|authorization|cookie|密码|密钥|口令)["']?\s*[:=：][^\n]*""",
-    r"Bearer\s+[^\s]+|(?:sk-|gh[pousr]_|github_pat_|AKIA|xox[baprs]-)[\w-]{8,}",
     r"https?://[^\s]+|(?<![\w.+-])[\w.+-]+@[\w.-]+\.\w+",
     r"(?<!\d)(?:\d{17}[\dx]|1[3-9]\d{9}|(?:\d{1,3}\.){3}\d{1,3})(?!\d)",
     r"(?:/(?:Users|home)/|[A-Z]:[\\/]Users[\\/])[^\\/\s]+",
@@ -57,8 +62,8 @@ def parse_args():
 def select(row, args):
     if not isinstance(row, dict) or row.get("type") != "user":
         return "excluded", None
-    if any(row.get(key) for key in ("isMeta", "isSidechain", "isCompactSummary",
-                                    "isSynthetic", "toolUseResult")):
+    flags = ("isMeta", "isSidechain", "isCompactSummary", "isSynthetic")
+    if row.get("toolUseResult") is not None or any(row.get(key) for key in flags):
         return "excluded", None
     origin = row.get("origin")
     source = row.get("promptSource")
@@ -90,9 +95,13 @@ def select(row, args):
         content = "\n".join(item["text"] for item in content if item["type"] == "text")
     if not isinstance(content, str):
         return "excluded", None
+    if SENSITIVE.search(content) or SENSITIVE.search("".join(content.split())):
+        return "sensitive_skipped", None
     text = INJECTED.sub(" ", content).strip()
     if not text or SKIP_PREFIX.match(text) or UNSAFE.search(text):
         return "excluded", None
+    if SENSITIVE.search(text) or SENSITIVE.search("".join(text.split())):
+        return "sensitive_skipped", None
     if kind == "uncertain" and not args.include_uncertain:
         return "uncertain_skipped", None
     for pattern in REDACT:
@@ -125,35 +134,56 @@ class Batches:
             self.sizes[name] += len(part)
 
 
-def run(args):
-    root = args.source.expanduser().resolve(strict=True)
-    output = args.output.expanduser()
-    if not root.is_dir() or output.is_symlink() or output.exists():
-        raise ValueError("Invalid source or existing output")
-    output = output.resolve()
-    if output == root or root in output.parents or not output.parent.is_dir():
-        raise ValueError("Use an existing parent outside source")
-    names = sorted(set(args.project)) if args.project else sorted(
-        p.name for p in root.iterdir() if not p.is_symlink() and p.is_dir())
-    files = []
-    for i, name in enumerate(names, 1):
-        if not name or name in (".", "..") or "/" in name or "\\" in name:
-            raise ValueError("Expected a single folder name")
-        project = root / name
-        if project.is_symlink() or not project.is_dir() or project.resolve().parent != root:
-            raise ValueError("Invalid project")
-        for path in sorted(project.glob("*.jsonl")):
-            if not path.is_symlink() and path.is_file() and path.resolve().parent == project.resolve():
-                files.append((i, path))
-    if not files:
-        raise ValueError("No session files")
-    output.mkdir(mode=0o700)
-    counts = Counter()
-    batches = Batches(output, args.batch_chars)
+def direct_entry(path):
+    """Reject links and Windows reparse points before descending."""
+    info = path.lstat()
+    if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & 0x400:
+        return None
+    return info
+
+
+def project_files(root, requested):
+    if requested:
+        names = sorted(set(requested))
+    else:
+        names = []
+        for candidate in root.iterdir():
+            info = direct_entry(candidate)
+            if info and stat.S_ISDIR(info.st_mode):
+                names.append(candidate.name)
+        names.sort()
     seen = set()
-    for project, path in files:
+    for number, name in enumerate(names, 1):
+        if not name or name in (".", "..") or "/" in name or chr(92) in name or ":" in name:
+            raise ValueError("Expected a single folder name")
+        folder = root / name
+        info = direct_entry(folder)
+        if not info or not stat.S_ISDIR(info.st_mode) or folder.resolve().parent != root:
+            raise ValueError("Invalid project")
+        identity = (info.st_dev, info.st_ino)
+        if identity in seen:
+            raise ValueError("Repeated physical directory")
+        seen.add(identity)
+        files = []
+        for path in sorted(folder.iterdir()):
+            if path.suffix.lower() != ".jsonl":
+                continue
+            info = direct_entry(path)
+            if info and stat.S_ISREG(info.st_mode) and path.resolve().parent == folder.resolve():
+                files.append(path)
+        yield number, files
+
+
+def process_project(number, files, args, batches):
+    counts = Counter()
+    # Keep only filtered text, one project at a time. A conflicting UUID is never exported.
+    pending = {}
+    conflicts = set()
+    serial = 0
+    for path in files:
         with path.open("rb") as stream:
             for line in stream:
+                serial += 1
                 try:
                     row = json.loads(line)
                     kind, record = select(row, args)
@@ -162,18 +192,54 @@ def run(args):
                 except (ValueError, TypeError, KeyError, OverflowError, RecursionError):
                     counts["malformed"] += 1
                     continue
-                if record:
-                    uid = row.get("uuid")
-                    if isinstance(uid, str) and uid:
-                        key = (project, kind, uid)
-                        if key in seen:
-                            counts["duplicates"] += 1
-                            continue
-                        seen.add(key)
-                    record.update(project=project, id=counts[kind] + 1)
-                    batches.add(record)
-                counts[kind] += 1
-    report = dict(files=len(files), projects=len(names), counts=counts, batch_chars=batches.sizes)
+                if not record:
+                    counts[kind] += 1
+                    continue
+                uid = row.get("uuid")
+                key = uid if isinstance(uid, str) and uid.strip() else serial
+                if key in conflicts:
+                    counts["conflicting_rows"] += 1
+                    continue
+                old = pending.get(key)
+                if old:
+                    if old["text"] != record["text"]:
+                        del pending[key]
+                        conflicts.add(key)
+                        counts["conflicting_rows"] += 2
+                        continue
+                    counts["duplicates"] += 1
+                    if old["origin"] == "human" or kind != "human":
+                        continue
+                pending[key] = record
+    for record in pending.values():
+        kind = record["origin"]
+        counts[kind] += 1
+        record.update(project=number, id=str(number) + "-" + str(counts[kind]))
+        batches.add(record)
+    return dict(files=len(files), counts=counts, conflict_groups=len(conflicts))
+
+
+def run(args):
+    root = args.source.expanduser().resolve(strict=True)
+    output = args.output.expanduser()
+    if not root.is_dir() or output.is_symlink() or output.exists():
+        raise ValueError("Invalid source or existing output")
+    output = output.resolve()
+    if output == root or root in output.parents or not output.parent.is_dir():
+        raise ValueError("Use an existing parent outside source")
+    groups = list(project_files(root, args.project))
+    if not groups:
+        raise ValueError("No projects")
+    output.mkdir(mode=0o700)
+    batches = Batches(output, args.batch_chars)
+    counts = Counter()
+    coverage = {}
+    for number, files in groups:
+        summary = process_project(number, files, args, batches)
+        coverage[number] = summary
+        counts.update(summary["counts"])
+    report = dict(files=sum(len(files) for _, files in groups), projects=len(groups),
+                  coverage=coverage, counts=counts, batch_chars=batches.sizes)
     with (output / "manifest.json").open("x", encoding="utf-8") as out:
         json.dump(report, out, indent=2)
     print(json.dumps(report))
@@ -185,6 +251,6 @@ if __name__ == "__main__":
     try:
         run(args)
     except (OSError, ValueError, RuntimeError) as exc:
-        print(f"Extraction stopped ({type(exc).__name__}). Check paths, permissions and "
-              "scope. Use a fresh output folder. Discard incomplete batches.", file=sys.stderr)
+        print(f"Extraction stopped ({type(exc).__name__}). Check paths, project aliases, permissions and "
+              "scope. Use a fresh output folder. Do not use incomplete batches.", file=sys.stderr)
         sys.exit(1)

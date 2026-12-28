@@ -1,6 +1,6 @@
 # cross-agent-memory-kit
 
-[简体中文](README.md) · [Installation](INSTALL.md) · [Compatibility](docs/verification.md) · [Pinned installation guide](https://github.com/jiutinglifeng/cross-agent-memory-kit/blob/212a451a002054a584ed3dadf4abccd5b3197694/INSTALL.md) · [MIT](LICENSE)
+[简体中文](README.md) · [Installation](INSTALL.md) · [Compatibility](docs/verification.md) · [First use](onboarding/README.md) · [MIT](LICENSE)
 
 **cross-agent-memory-kit is a local memory system shared across AI coding agents and sessions.** When you start a new chat or switch assistants, you can keep your working preferences, look up why a project decision was made and pick up unfinished work.
 
@@ -15,7 +15,7 @@ Install https://github.com/jiutinglifeng/cross-agent-memory-kit for me.
 Follow INSTALL.md, preserve my existing rules and memories, and guide me through verification in English.
 ```
 
-On the first installation, the agent backs up the configuration files it needs to change and creates an empty store. Start from scratch, [import existing notes](import/README.md) or [build a profile](import/profile.md) from your own conversations. You review proposed entries before import. Skipping import leaves your chat history unread.
+On the first installation, the agent backs up the configuration files it needs to change and creates an empty store. Start from scratch, [import existing notes](import/README.md) or [build a profile](import/profile.md) from your own conversations. A short interview can replace history analysis. Review entries before saving. Skip this step any time and ask the agent to resume onboarding later.
 
 Open a fresh session to [verify the rules and file access](docs/verification.md). Even one agent can carry memory across sessions. Detailed guides are in Chinese.
 
@@ -55,6 +55,6 @@ Codex should find the projection requirement in the project notes and the pendin
 
 ---
 
-Agents on one machine share files directly. Git is optional for syncing across devices. Bulk extraction of Claude Code history requires Python 3.9 or later. Reading and writing use your model allowance. Cloud models may receive selected content. Results depend on file permissions and how consistently the agent follows instructions.
+Agents on one machine share files directly. Git is optional for syncing across devices. Bulk extraction of Claude Code history requires Python 3.9 or later. Reading and writing use your model allowance. Cloud models may receive selected content. Setup guides cover four clients. Verify behavior in the version you use.
 
 [Design](docs/architecture.md) · [Maintenance and removal](docs/maintenance.md)
