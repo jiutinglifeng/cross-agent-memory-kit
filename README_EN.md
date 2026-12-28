@@ -1,52 +1,60 @@
-# Agent Memory Kit
+# cross-agent-memory-kit
 
-[简体中文](README.md) · [Installation](INSTALL.md) · [Compatibility and checks](docs/verification.md) · [MIT](LICENSE)
+[简体中文](README.md) · [Installation](INSTALL.md) · [Compatibility](docs/verification.md) · [MIT](LICENSE)
 
-Look up the reasoning behind a project decision made in Claude Code when you switch to Codex. Leave a handoff so a new session can pick up unfinished work.
+**cross-agent-memory-kit is a local memory system shared across AI coding agents and sessions.** When you start a new chat or switch assistants, you can keep your working preferences, look up why a project decision was made and pick up unfinished work.
 
-Agents share a local directory of readable Markdown files. **The core needs no additional runtime, database or background process.** You can inspect each entry in a text editor.
+The system consists of a set of memory rules and a folder of Markdown files. **The core has no extra dependencies, database or background service.** You can inspect the files on your computer with any text editor.
 
-## Installation
+## How to use it
 
-Send this line to an agent that can open links, edit local files and load persistent instructions. The detailed guides are in Chinese. Your agent can walk you through them in English.
+Send this message to your agent. It needs access to the link, permission to read and write local files, and a way to load user instructions in new sessions.
 
 ```text
-Please follow https://github.com/jiutinglifeng/agent-memory-kit/blob/48094e56ed87ace7935f31416ffea6e1990e1416/INSTALL.md to install shared memory for this agent. Preserve my existing rules and data, explain the steps in English and guide me through verification.
+Install https://github.com/jiutinglifeng/cross-agent-memory-kit for me.
+Follow INSTALL.md, preserve my existing rules and memories, and guide me through verification in English.
 ```
 
-The agent identifies the active instruction file, lists the changes and backs up affected files. A new store starts empty in `~/agent-memory-kit/data` or a private location of your choice. If you skip import, the installation leaves your chat history unread. To connect another agent, send it the same line and check that both use the same directory. For offline setup, download the same version and point the agent at the local [INSTALL.md](INSTALL.md).
+On the first installation, the agent backs up the configuration files it needs to change and creates an empty store. Start from scratch, [import existing notes](import/README.md) or [build a profile](import/profile.md) from your own conversations. You review proposed entries before import. Skipping import leaves your chat history unread.
+
+Open a fresh session to [verify the rules and file access](docs/verification.md). Even one agent can carry memory across sessions. Detailed guides are in Chinese.
+
+**To connect a second agent**, send it the same message and select the existing store. The default is `~/.cross-agent-memory-kit/data`. Agents using the same directory share updates without repeated exports and imports.
 
 ## How it works
 
 ```text
-Claude Code    Codex    DeepSeek Harness    Antigravity
-     └───────────┴──────────────┴───────────────┘
-            Each host loads the same rules
-                         ↓
-            The active agent reads and writes
-                         ↓
-        Global index, project notes and handoffs
+Claude Code     Codex     DeepSeek Harness     Antigravity
+     └────────────┴──────────────┴──────────────────┘
+                 Load the same memory rules
+                            ↓
+           The active agent reads and writes files
+                            ↓
+           Global notes · Project notes · Handoffs
 ```
 
-A session starts with the global index and your current profile if enabled. For project tasks, the agent checks the project index and latest matching handoff. It uses summaries to select relevant entries. Only the rules go into startup instructions. Memory entries cannot grant permissions.
+The rules tell the agent when to read, what to remember and how to revise a decision. Shared preferences live in the global directory. Decisions and progress stay with the relevant project. Each entry has its own file. The `MEMORY.md` index lists summaries and links.
 
-Each memory has its own file. Shared preferences live in the global directory, while technical decisions stay with the project. Handoffs track unfinished work by task so parallel efforts stay separate.
+A new session starts with the global index and your profile if enabled. When you open a project, the agent checks its index and the latest handoff for the current task. It reads relevant entries on demand, so the full conversation history stays out of the context window.
 
-## Everyday use
+## A complete workflow
 
-1. **Verify the setup.** Start a fresh session and [check](docs/verification.md) that the rules loaded and the agent can read and write the directory.
-2. **Choose a starting point.** Start empty or [import your own material](import/README.md). You can [build a profile](import/profile.md) from selected conversations or a short questionnaire. Review the proposed entries before the agent saves them.
-3. **Record decisions.** The agent follows the rules to save durable information. You can explicitly ask it to remember important decisions. When a decision changes, explain why. The old file stays available and the index points to the new version.
-4. **Switch sessions or agents.** Ask for a handoff before leaving. Name the project and task in the next session so the agent can check the current state before continuing.
+The following planetarium project is fictional.
 
-**Fictional example**
+**1. Record a decision in Claude Code.** During everyday work, the agent follows the rules to save durable information. You can also ask it explicitly.
 
-> In one session, say “Remember that star charts use a dark background for projection at the planetarium. Put the remaining legend check in the handoff.”
->
-> Open the same project in another connected agent and ask “Resume the star chart export. Why did we choose that background, and which check is still pending?”
+> Remember that the star chart needs a dark background for projection at the planetarium. I haven't checked the legend yet. Please leave a handoff.
 
-## Limits
+**2. Continue in Codex.** Open the same project in a new session.
 
-On one machine the agents share files directly. Ask an open session to reread the index if another session makes changes. Git is optional for syncing across devices. The optional Claude Code history extractor requires Python 3.9 or later. Reading and writing consume model context and usage. A cloud model may receive selected content. Interruptions or concurrent edits can leave gaps. Ask the agent to [reconcile the index](docs/maintenance.md) if needed.
+> Resume the star chart export. Why did we choose that background? What still needs checking?
 
-[Design](docs/architecture.md) · [Upgrades and removal](docs/maintenance.md)
+Codex should find the projection requirement in the project notes and the pending legend check in the handoff.
+
+**3. Update the decision.** If the chart is later destined for print, explain the new background requirement and why it changed. The agent preserves the earlier decision and points the index to the new entry. If you notice gaps or duplicates, ask the agent to [reconcile the index](docs/maintenance.md).
+
+---
+
+Agents on one machine share files directly. Git is optional for syncing across devices. Bulk extraction of Claude Code history requires Python 3.9 or later. Reading and writing use your model allowance. Cloud models may receive selected content. Results depend on file permissions and how consistently the agent follows instructions.
+
+[Design](docs/architecture.md) · [Maintenance and removal](docs/maintenance.md)
