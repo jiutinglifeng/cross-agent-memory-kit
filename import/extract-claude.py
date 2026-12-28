@@ -116,21 +116,25 @@ class Batches:
         self.used = Counter()
         self.number = Counter()
         self.sizes = Counter()
+        self.projects = {}
 
     def add(self, record):
         kind = record["origin"]
+        project = record["project"]
+        key = (project, kind)
         text = record["text"]
         for start in range(0, len(text), self.limit):
             part = text[start:start + self.limit]
-            if not self.number[kind] or self.used[kind] + len(part) > self.limit:
-                self.number[kind] += 1
-                self.used[kind] = 0
-            name = f"{kind}-{self.number[kind]:04d}.jsonl"
+            if not self.number[key] or self.used[key] + len(part) > self.limit:
+                self.number[key] += 1
+                self.used[key] = 0
+            name = f"p{project:04d}-{kind}-{self.number[key]:04d}.jsonl"
+            self.projects[name] = project
             entry = dict(record, text=part, part=1 + start // self.limit,
                          parts=(len(text) + self.limit - 1) // self.limit)
             with (self.path / name).open("a", encoding="utf-8") as out:
                 out.write(json.dumps(entry, ensure_ascii=False) + "\n")
-            self.used[kind] += len(part)
+            self.used[key] += len(part)
             self.sizes[name] += len(part)
 
 
@@ -239,7 +243,8 @@ def run(args):
         coverage[number] = summary
         counts.update(summary["counts"])
     report = dict(files=sum(len(files) for _, files in groups), projects=len(groups),
-                  coverage=coverage, counts=counts, batch_chars=batches.sizes)
+                  coverage=coverage, counts=counts, batch_chars=batches.sizes,
+                  batch_projects=batches.projects)
     with (output / "manifest.json").open("x", encoding="utf-8") as out:
         json.dump(report, out, indent=2)
     print(json.dumps(report))
